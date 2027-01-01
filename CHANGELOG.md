@@ -6,6 +6,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) pr
 
 ---
 
+## [1.3.0] - 2026-10-17
+
+### Added
+
+- `POST /capture` accepts an optional `mode`: `viewport` (the first screen), `full`, `sections` or `scroll` (four frames down the page, each taken once it stops moving). Without `mode` the behaviour is unchanged (`full`). An unknown mode returns `400`.
+- Multi-frame modes return the first frame as `dataUrl` (so single-image callers keep working) plus a `frames` array and a `truncated` flag.
+- `POST /wishit/capture` accepts an optional `mode`: `hero` (the `[data-og-hero]` element, the default and unchanged), `viewport` or `full`. The queue keeps one pending job per slug and mode, and only sends `mode` back to WishIT for the non-default modes.
+- Responses are capped at about 4.5 MB (`MAX_RESPONSE_BYTES` to change it). A capture too large to return answers `413` with a message suggesting a smaller mode.
+
+### Changed
+
+- Requires `@nfsfu234/shotsweep` 1.4 or later (`--mode scroll`, `--scroll-stop`).
+- `runShotSweepCapture` is now a thin wrapper around the new `runShotSweepFrames`, which returns every frame in scroll order.
+- The WishDrop slug is URL-encoded before it is put in the capture URL.
+
 ## [1.2.2] - 2026-09-23
 
 ### Changed

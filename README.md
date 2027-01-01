@@ -229,16 +229,70 @@ curl \
   -d '{"target":"form-validation"}'
 ```
 
+### Capture modes
+
+`mode` is optional. Without it the request behaves as before (`full`).
+
+```json
+{
+  "target": "form-validation",
+  "mode": "scroll"
+}
+```
+
+| Mode | What you get |
+| --- | --- |
+| `viewport` | The first screen only |
+| `full` | The whole page in one tall image (default) |
+| `sections` | Viewport-height slices, top to bottom (first four returned) |
+| `scroll` | Four frames down the page (top, 33%, 66%, bottom), each taken once it has stopped moving |
+
+`viewport` and `scroll` use ShotSweep's scroll capture, so they need `@nfsfu234/shotsweep` 1.4 or
+later. An unknown mode returns `400`.
+
 ### Successful response
 
 ```json
 {
   "dataUrl": "data:image/png;base64,...",
-  "label": "FormValidation"
+  "label": "FormValidation",
+  "mode": "full"
 }
 ```
 
+`dataUrl` is always the first frame. Multi-frame modes (`sections`, `scroll`) also return every
+frame, in scroll order:
+
+```json
+{
+  "dataUrl": "data:image/png;base64,...",
+  "label": "FormValidation",
+  "mode": "scroll",
+  "frames": [
+    { "dataUrl": "data:image/png;base64,...", "scrollY": 0 },
+    { "dataUrl": "data:image/png;base64,...", "scrollY": 1221 }
+  ],
+  "truncated": false
+}
+```
+
+Responses are capped at about 4.5 MB so they fit through a serverless function. A capture that is
+too large to return answers `413`; use a smaller mode.
+
 The ShotSweep documentation site can then display the returned image directly.
+
+## `POST /wishit/capture`
+
+Queues a WishDrop capture and reports the result back to WishIT. Authenticated like `/capture`.
+
+```json
+{ "slug": "my-wishdrop", "heroHash": "abc123", "mode": "hero" }
+```
+
+`mode` is optional: `hero` (the `[data-og-hero]` element at 1200 × 630, the default), `viewport`
+(the first screen at 1200 × 630) or `full`. The queue keeps one pending job per slug and mode.
+`mode` is only sent back to WishIT for `viewport` and `full`, so the existing hero contract is
+unchanged.
 
 ---
 
