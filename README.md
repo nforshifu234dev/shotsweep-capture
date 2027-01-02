@@ -9,6 +9,12 @@
 </p>
 
 <p align="center">
+  <a href="https://www.npmjs.com/package/@nfsfu234/shotsweep">
+    <img src="https://img.shields.io/npm/v/@nfsfu234/shotsweep?style=for-the-badge&label=shotsweep" alt="ShotSweep on npm">
+  </a>
+  <a href="https://github.com/nforshifu234dev/shotsweep">
+    <img src="https://img.shields.io/github/stars/nforshifu234dev/shotsweep?style=for-the-badge&label=main%20repo" alt="ShotSweep main repo">
+  </a>
   <a href="https://github.com/nforshifu234dev/shotsweep-capture">
     <img src="https://img.shields.io/github/last-commit/nforshifu234dev/shotsweep-capture?style=for-the-badge" alt="Last Commit">
   </a>
@@ -28,7 +34,9 @@
 
 # 📸 What is this?
 
-ShotSweep is a CLI for website capture and visual regression testing.
+[**ShotSweep**](https://github.com/nforshifu234dev/shotsweep)
+([`@nfsfu234/shotsweep` on npm](https://www.npmjs.com/package/@nfsfu234/shotsweep)) is a CLI for
+website capture and visual regression testing.
 
 The main ShotSweep package is designed to run locally or inside CI.
 
@@ -125,7 +133,8 @@ It can:
 * ❤️ Provide a health endpoint
 * 🛡️ Restrict capture targets to an explicit allowlist
 * 🐳 Run cleanly inside Docker
-* 🚂 Deploy directly to Railway
+* 🚀 Deploy to any container host (it currently runs on Render)
+* 🎁 Generate WishIT WishDrop preview images (`POST /wishit/capture`)
 
 The worker deliberately does **not** expose arbitrary URL screenshots.
 
@@ -247,8 +256,8 @@ curl \
 | `sections` | Viewport-height slices, top to bottom (first four returned) |
 | `scroll` | Four frames down the page (top, 33%, 66%, bottom), each taken once it has stopped moving |
 
-`viewport` and `scroll` use ShotSweep's scroll capture, so they need `@nfsfu234/shotsweep` 1.4 or
-later. An unknown mode returns `400`.
+`viewport` and `scroll` use ShotSweep's scroll capture, so they need
+[`@nfsfu234/shotsweep`](https://www.npmjs.com/package/@nfsfu234/shotsweep) 1.4 or later. An unknown mode returns `400`.
 
 ### Successful response
 
@@ -465,63 +474,47 @@ curl \
 
 ---
 
-# 🚂 Railway Deployment
+# 🚀 Deployment
 
-The capture worker is designed to run as a small containerized service on Railway.
-
-Deployment flow:
-
-```text
-GitHub
-   │
-   ▼
-Railway
-   │
-   ▼
-Dockerfile
-   │
-   ▼
-Playwright + Chromium
-   │
-   ▼
-ShotSweep Capture Worker
-```
-
-Create a Railway service from this repository.
-
-Railway will detect the:
+The worker is a single Docker container, so it runs on any container host. It currently runs on
+**Render** (Docker runtime, auto-deploys from `main`).
 
 ```text
-Dockerfile
+GitHub ──► Render ──► Dockerfile ──► Playwright + Chromium ──► ShotSweep Capture Worker
 ```
 
-and build the worker from it.
+Create a web service from this repository and let it use the `Dockerfile`. Set these environment
+variables on the service:
 
-Set:
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `CAPTURE_API_KEY` | yes | Bearer key that callers must send |
+| `SHARED_SECRET` | for WishIT | Must equal WishIT's `OG_HERO_SHARED_SECRET` |
+| `WISHIT_INTERNAL_URL` | for WishIT | Where the worker reports hero results |
+| `PORT` | no | Defaults to what the host provides |
+| `MAX_RESPONSE_BYTES` | no | Response size cap (about 4.5 MB by default) |
+| `KEEP_CAPTURE_TEMP` | no | Keep temporary capture files for debugging |
 
-```text
-CAPTURE_API_KEY
-```
-
-as a Railway environment variable.
-
-Railway will provide the public service URL.
-
-That URL is then configured in the ShotSweep documentation application as:
+The service URL is then configured in the ShotSweep documentation site (and WishIT) as:
 
 ```text
 SHOTSWEEP_CAPTURE_URL
 ```
 
-The same secret is configured in the documentation application as:
+and the same secret as:
 
 ```text
 SHOTSWEEP_CAPTURE_API_KEY
 ```
 
-Neither variable should use the `NEXT_PUBLIC_` prefix.
+Neither variable should use the `NEXT_PUBLIC_` prefix. They are server-side credentials.
 
-They are server-side credentials.
+### Free-tier note
+
+Render's free plan spins a service down after about 15 minutes without traffic, and the first
+request after that is slow. A scheduled ping to `/health` every 10 minutes keeps it warm. A cold
+or CPU-starved worker can also take 15 to 25 seconds for a full capture, so callers should allow
+for that.
 
 ---
 
@@ -576,6 +569,7 @@ shotsweep-capture/
 │
 ├── src/
 │   ├── server.js
+│   ├── queue.js
 │   └── targets.js
 │
 ├── .dockerignore
@@ -590,6 +584,12 @@ shotsweep-capture/
 ### `src/server.js`
 
 HTTP server, authentication, concurrency control, browser lifecycle, and capture handling.
+
+### `src/queue.js`
+
+The WishDrop capture queue: one pending job per slug and mode, automatic retry of transient
+browser errors, a viewport fallback when a drop has no `[data-og-hero]` element, and the report
+back to WishIT.
 
 ### `src/targets.js`
 
@@ -617,7 +617,16 @@ The main project is:
 
 **`@nfsfu234/shotsweep`**
 
-That is the tool developers install and use for visual regression testing.
+That is the tool developers install and use for visual regression testing:
+
+```bash
+npm i -g @nfsfu234/shotsweep
+```
+
+* 📦 **npm:** <https://www.npmjs.com/package/@nfsfu234/shotsweep>
+* 🐙 **Main repo:** <https://github.com/nforshifu234dev/shotsweep>
+* 📚 **Docs:** <https://shotsweep.nforshifu234dev.com/docs>
+* 🌐 **Docs site source:** <https://github.com/nforshifu234dev/shotsweep-docs>
 
 This repository is infrastructure supporting a specific hosted capture experience.
 
@@ -685,7 +694,7 @@ That makes the service easier to secure and reason about.
 
 ### 4. Keep the deployment replaceable
 
-Railway is the current deployment environment.
+Render is the current deployment environment. It was Railway before that.
 
 The application itself is just:
 
@@ -775,6 +784,8 @@ React onboarding tours and product walkthroughs.
 
 CLI-based website capture and visual regression testing.
 
+[GitHub](https://github.com/nforshifu234dev/shotsweep) ·
+[npm](https://www.npmjs.com/package/@nfsfu234/shotsweep) ·
 **<https://shotsweep.nforshifu234dev.com>**
 
 ### WishIT
